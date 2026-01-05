@@ -1,0 +1,66 @@
+import ccxt
+import telebot
+import time
+
+API = '8063096468:AAEDihaRJlhwwVz6Gs03kb5v3drEe4laLzI'
+bot = telebot.TeleBot(API)
+
+@bot.message_handler(commands=['start'])
+def start(message):
+
+    symbol = 'BTC/USDT'
+    spreadPer = 0.1
+
+    bot.send_message(message.chat.id, f"""
+----------Searching----------
+Coin:  {symbol}
+Spread:  {spreadPer}%
+    """)
+
+    binance = ccxt.binance()
+    bybit = ccxt.bybit()
+    okx = ccxt.okx()
+
+    try:
+        while True:
+            checkBinance = binance.fetch_ticker(symbol)
+            checkBybit = bybit.fetch_ticker(symbol)
+            checkOkx = okx.fetch_ticker(symbol)
+
+            binancePrice = checkBinance['last']
+            bybitPrice = checkBybit['last']
+            okxPrice = checkOkx['last']
+
+            prices = {
+                'Binance': binancePrice,
+                'Bybit': bybitPrice,
+                'OKX': okxPrice
+            }
+
+            best_buy_name = min(prices, key=prices.get)
+            minPrice = prices[best_buy_name]
+
+            best_sell_name = max(prices, key=prices.get)
+            maxPrice = prices[best_sell_name]
+
+            diff = maxPrice - minPrice
+            spread = diff / minPrice * 100
+
+            if spread >= spreadPer:
+                bot.send_message(message.chat.id,f"""
+Coin: {symbol}
+Searching spread: {spreadPer}%
+--------------------------------------------------------------------
+Binance:  {binancePrice:.1f}  |  Bybit:  {bybitPrice:.1f}
+OKX:       {okxPrice:.1f} 
+--------------------------------------------------------------------
+Difference:  {diff:.2f}  USDT
+Spread:  {spread:.4f}%
+Buy:  {best_buy_name}
+Sell:  {best_sell_name}
+                """)
+                time.sleep(10)
+    except Exception:
+        time.sleep(10)
+
+bot.infinity_polling()
